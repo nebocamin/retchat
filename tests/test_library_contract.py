@@ -66,32 +66,29 @@ def test_reticulum_stack_matches_pins(package):
     assert version(package) == _pins()[package]
 
 
-# --- LXMF: stamp costs (ReticulumService._throttle_stamp_cost_saves) -------------------
+# --- LXMF: stamp costs ----------------------------------------------------------------
 
-def test_stamp_cost_methods():
-    assert _params(LXMRouter.update_stamp_cost) == ["self", "destination_hash", "stamp_cost"]
-    assert _params(LXMRouter.save_outbound_stamp_costs) == ["self"]
-    init = _source(LXMRouter.__init__)
-    assert "self.outbound_stamp_costs" in init
-    # Entries are [timestamp, cost]; the replacement writes the same layout.
-    assert "[time.time(), stamp_cost]" in _source(LXMRouter.update_stamp_cost)
+def test_stamp_costs_are_stored_per_entry():
+    """Up to Retchat 0.1.9, LXMF (< 1.3) packed and rewrote its whole stamp
+    cost table on every LXMF announce (~25 ms CPU and a 330 KB write each),
+    and Retchat replaced update_stamp_cost to save it once a minute. LXMF
+    1.3 stores costs one row at a time in its SQLite store (or marks the
+    legacy table dirty and saves it from the job loop), so Retchat no longer
+    hooks it. Fails if a future LXMF goes back to a full save per announce.
+    """
+    update = _source(LXMRouter.update_stamp_cost) + _source(LXMRouter.update_stamp_cost_legacy)
+    assert "save_outbound_stamp_costs" not in update and "Thread(" not in update
+    assert "self.store.update_stamp_cost(" in update
+    assert "self.store" in _source(LXMRouter.__init__)
 
 
 def test_delivery_announces_go_through_update_stamp_cost():
-    """The replaced method is what LXMF calls per announce."""
+    """Senders learn a recipient's stamp cost from its announce."""
     calls = []
     router = types.SimpleNamespace(update_stamp_cost=lambda h, c: calls.append((h, c)), pending_outbound=[])
     handler = LXMFDeliveryAnnounceHandler(router)
     handler.received_announce(PEER, None, umsgpack.packb([b"Alice", 8]))
     assert calls == [(PEER, 8)]
-
-
-def test_save_outbound_stamp_costs_needs_only_known_attributes(tmp_path):
-    router = types.SimpleNamespace(storagepath=str(tmp_path), cost_file_lock=threading.Lock(),
-                                   outbound_stamp_costs={PEER: [1.0, 8]})
-    LXMRouter.save_outbound_stamp_costs(router)
-    with open(tmp_path / "outbound_stamp_costs", "rb") as f:
-        assert umsgpack.unpackb(f.read()) == {PEER: [1.0, 8]}
 
 
 # --- NomadNet app (_RetchatApp, ReticulumService) -----------------------------------------
