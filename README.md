@@ -135,7 +135,8 @@ Retchat hooks into internals of RNS, LXMF and NomadNet (replaced methods, callba
 1. `tools/check_updates.py` lists pins with newer releases on PyPI.
 2. Raise the pins in `requirements.txt`. For new or changed dependencies of a package, check its metadata (`pip install --dry-run --ignore-installed --report …`); installs use `--no-deps`, so the file must list everything.
 3. Update the venv (`.venv/bin/pip install --no-deps -r requirements.txt`) and run the tests. `tests/test_library_contract.py` checks every library internal Retchat relies on; if one fails, adapt the hook before releasing. Also read the release notes for behaviour changes the tests can't see.
-4. Rebuild both bundles and update *Tested with* below.
+4. Run the end-to-end message test with that venv: `.venv/bin/python tools/e2e_messages.py --runs 8`, and once more with `--hub` (A also connected to the public hub, needs internet). Failed runs keep their logs; `--loglevel 7` adds the RNS/LXMF debug log.
+5. Rebuild both bundles and update *Tested with* below.
 
 A new dependency also needs an entry in `retchat/legal.py` (about dialog) and, if its wheel ships no license
 file, the text in `data/licenses/<name>.txt`; `tests/test_licenses.py` and the bundle builds check this.
