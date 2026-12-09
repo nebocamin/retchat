@@ -1312,6 +1312,7 @@ class ReticulumService:
 
         msg_hash = None
         if self.peer_known(dest_hex):
+            self._sync_stamp_cost(dest_hex)
             try:
                 sent = conv.send(content=content, fields=fields)
             except Exception as e:
@@ -1381,6 +1382,25 @@ class ReticulumService:
             return self.conversation(dest_hex).ensure_send_destination()
         except Exception:
             return False
+
+    def _sync_stamp_cost(self, dest_hex: str):
+        """Give LXMF the stamp cost from the recipient's latest announce.
+
+        RNS stores the identity before LXMF's announce handler stores the
+        cost, so a message sent in between went out without the required
+        stamp: RNS on the recipient's side confirms it, then LXMF drops it.
+        """
+        try:
+            dest = bytes.fromhex(dest_hex)
+            app_data = RNS.Identity.recall_app_data(dest)
+            if not app_data:
+                return
+            cost = LXMF.stamp_cost_from_app_data(app_data)
+            router = self.app.message_router
+            if router.get_outbound_stamp_cost(dest) != cost:
+                router.update_stamp_cost(dest, cost)
+        except Exception as e:
+            RNS.log(f"Retchat: Could not check the stamp cost of {dest_hex}: {e}", RNS.LOG_DEBUG)
 
     def flush_pending(self) -> List[str]:
         if not self._pending:

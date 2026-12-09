@@ -91,6 +91,18 @@ def test_delivery_announces_go_through_update_stamp_cost():
     assert calls == [(PEER, 8)]
 
 
+def test_outbound_stamp_cost_api():
+    """ReticulumService._sync_stamp_cost reads the cost from the recalled
+    announce and stores it the way LXMF's announce handler does; LXMF
+    applies it when the message is handed over for sending."""
+    assert LXMF.stamp_cost_from_app_data(umsgpack.packb([b"Alice", 20])) == 20
+    assert LXMF.stamp_cost_from_app_data(umsgpack.packb([b"Alice", None])) is None
+    assert "stamp_cost_from_app_data(app_data)" in _source(LXMFDeliveryAnnounceHandler.received_announce)
+    assert _params(LXMRouter.get_outbound_stamp_cost) == ["self", "destination_hash"]
+    assert _params(LXMRouter.update_stamp_cost) == ["self", "destination_hash", "stamp_cost"]
+    assert "self.get_outbound_stamp_cost(destination_hash)" in _source(LXMRouter.handle_outbound)
+
+
 # --- NomadNet app (_RetchatApp, ReticulumService) -----------------------------------------
 
 def test_app_constructor_and_overridden_methods():
